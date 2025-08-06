@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Checklist Livraison RAG PostgreSQL</title>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; margin: 40px; background-color: #f9f9f9; }
+        code { background-color: #eee; padding: 2px 5px; border-radius: 4px; }
+        pre { background-color: #eee; padding: 10px; border-radius: 5px; overflow-x: auto; }
+        h1 { color: #333366; }
+        h2 { color: #444; border-bottom: 1px solid #ccc; padding-bottom: 5px; }
+        .section { margin-bottom: 40px; }
+    </style>
+</head>
+<body>
+    <h1>📦 Checklist de Livraison Projet RAG PostgreSQL (Camembert)</h1>
+
+    <div class="section">
+        <h2>1. Structure du Projet</h2>
+        <pre>
+project/
+├── scripts/
+│   ├── 02_import_refined.py
+│   ├── 03_embed_refined.py
+│   ├── query_keywords.py
+│   └── common/
+│       ├── db.py
+│       ├── model.py
+│       ├── utils.py
+│       └── __init__.py
+├── sql/
+│   └── 01_schema.sql
+├── requirements.in
+├── requirements.txt
+├── .env.example
+├── Makefile
+├── Makefile.dev
+├── Makefile.test
+└── README.md
+        </pre>
+    </div>
+
+    <div class="section">
+        <h2>2. Pré-requis Techniques</h2>
+        <ul>
+            <li>PostgreSQL ≥ 15 avec extension pgvector installée.</li>
+            <li>Python 3.9+ avec accès internet (modèles HuggingFace).</li>
+            <li>Linux/MacOS ou WSL sous Windows.</li>
+        </ul>
+    </div>
+
+    <div class="section">
+        <h2>3. Variables d’Environnement (.env)</h2>
+        <pre>
+PGHOST=localhost
+PGDATABASE=ma_base
+PGUSER=mon_user
+PGPASSWORD=mon_password
+PGPORT=5432
+DATA_DIR=pages
+ENV=prod
+DEBUG=0
+        </pre>
+    </div>
+
+    <div class="section">
+        <h2>4. Installation & Setup</h2>
+        <pre>
+sudo apt update && sudo apt install -y python3-venv python3-pip libpq-dev
+
+python3 -m venv .venv
+source .venv/bin/activate
+
+pip install --upgrade pip
+pip install -r requirements.txt
+
+psql -U &lt;user&gt; -d &lt;db&gt; -f sql/01_schema.sql
+        </pre>
+    </div>
+
+    <div class="section">
+        <h2>5. Usage des Scripts</h2>
+        <p><strong>Import des pages HTML</strong></p>
+        <pre>python scripts/02_import_refined.py</pre>
+
+        <p><strong>Vectorisation des données</strong></p>
+        <pre>python scripts/03_embed_refined.py</pre>
+
+        <p><strong>Recherche vectorielle sur des mots-clés</strong></p>
+        <pre>python scripts/query_keywords.py "mobilité durable" chunks 5</pre>
+    </div>
+
+    <div class="section">
+        <h2>6. Fichiers SQL</h2>
+        <ul>
+            <li><code>sql/01_schema.sql</code> : Crée les tables et index nécessaires.</li>
+        </ul>
+    </div>
+
+    <div class="section">
+        <h2>7. Points de Surveillance</h2>
+        <ul>
+            <li>La taille des embeddings (1024) doit rester cohérente avec Camembert.</li>
+            <li>Régénérer les index IVF après des insertions massives.</li>
+            <li>Les embeddings sont recalculés si le contenu change (embedding = NULL).</li>
+        </ul>
+    </div>
+
+    <div class="section">
+        <h2>8. Bonnes Pratiques</h2>
+        <ul>
+            <li>Utiliser .env (non versionné) pour les paramètres sensibles.</li>
+            <li>Valider les performances dès que le volume dépasse 10k vecteurs.</li>
+            <li>Scripts adaptés pour automatisation (cron, CI/CD).</li>
+        </ul>
+    </div>
+
+</body>
+</html>

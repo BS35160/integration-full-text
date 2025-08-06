@@ -1,0 +1,25 @@
+
+# Variables
+PYTHON=python3
+
+# Vérifie la connexion à la base PostgreSQL
+test-db-connection:
+	$(PYTHON) -c "import psycopg2; from common.db import get_db_connection; conn = get_db_connection(); print('✅ Connexion DB OK'); conn.close()"
+
+# Vérifie la présence des tables nécessaires
+test-db-schema:
+	psql $$PGDATABASE -c "\dt+ services chunks"
+
+# Vérifie qu'on peut faire un insert/select simple (table services)
+test-db-insert:
+	psql $$PGDATABASE -c "INSERT INTO services (url, contenu_html, contenu_texte, embedding) VALUES ('test-url', '<html>Test</html>', 'Test', NULL) ON CONFLICT (url) DO NOTHING;"
+	psql $$PGDATABASE -c "SELECT * FROM services WHERE url = 'test-url'"
+
+# Vérifie qu'une requête vectorielle fonctionne sans erreur
+test-vector-search:
+	$(PYTHON) scripts/query_keywords.py "test"
+
+# Lancer tous les tests de base
+test-all: test-db-connection test-db-schema test-db-insert test-vector-search
+
+.PHONY: test-db-connection test-db-schema test-db-insert test-vector-search test-all

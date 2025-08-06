@@ -1,0 +1,14 @@
+#ss super syncro windows=>debian
+nano ~/.bashrc
+# ajoute
+alias ss='rsync -av /media/sf_Documents/Megalis/Integration_full_text/ ~/Integration_full_text/ && find ~/Integration_full_text/ -type f -name "*.sh" -exec chmod +x {} \;'
+puis
+source ~/.bashrc
+
+
+# lancement (depuis project)
+python scripts/02_import.py
+
+--verif
+psql -U jmre_usr -d jmre_db
+SELECT * FROM jmre_sch.services LIMIT 10; 

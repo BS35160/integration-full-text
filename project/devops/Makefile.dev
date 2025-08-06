@@ -1,0 +1,24 @@
+
+# Variables spécifiques au mode dev
+PYTHON=python3
+DATA_DIR=pages
+ENV_FLAGS=ENV=dev DEBUG=1
+
+# Cibles principales (dev mode)
+scrap-dev:
+	$(ENV_FLAGS) bash scripts/scrap.sh
+
+import-dev:
+	$(ENV_FLAGS) $(PYTHON) scripts/02_import_refined.py
+
+embed-dev:
+	$(ENV_FLAGS) $(PYTHON) scripts/03_embed_refined.py
+
+query-dev:
+	$(ENV_FLAGS) $(PYTHON) scripts/query_keywords.py "$(q)"
+
+# Nettoyage de l’environnement de dev
+clean-dev:
+	rm -rf $(DATA_DIR)
+
+.PHONY: scrap-dev import-dev embed-dev query-dev clean-dev

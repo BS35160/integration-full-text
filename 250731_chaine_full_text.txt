@@ -1,0 +1,181 @@
+Services sur les grandes villes
+
+Sans surprise, on est plus sur du quotidien/cadre de vie/choses disponibles à connaître
+que de l'aide sur critère sociaux comme le cd35.
+
+Brest (site très bien fait, clair, limpide, url lisibles.. facile à scrapper.
+140 services scrapables. Voudront-ils allers sur mes-services?... autre histoire. mais pas vu d'open data sauf sur le gouv en filtrant sur brest.
+
+St-brieuc: pas mal aussi
+St-malo.. moins clair.
+Redon, moins beau, il ya des choses..
+
+Mais rien en open data sur les sites.
+
+Pour Brest il faut aller sur https://www.data.gouv.fr/organizations/brest-metropole/
+Pour Redon il n'y a pas..
+
+Bref, tout est divers (on a du transport dans la rubrique "sortir" chez l'un , et dans accessibilité chez l'autre).
+Mais moyennant des url ou repertoire mère on y arrive.
+
+Tout cela confirme l'impression que la simplification devra être drastique jusqu'au texte brut scrappé et qu'il faut mettre le paquet sur le bot d'assistance de l'internaute en recherche naturelle...
+
+Le scrapping est possible avec un outil simple (wget) pour avoir les pages.
+Même si le poc ChatGPT avc un prompt très assisté avait parsé des choses, je n'y crois vraiement pas pour la masse..
+Sachant qu'en ce moment, coté internaute n'a été livré qu'un embryon de recherche txetuelle et non sémantique (présence de mots clés)
+Je propose de ne même pas essayer d'intégrer toutes ces pages dans toutes ces rubriques mais mettre le paquet sur
+-- moi
+- recup des pages OK (wget)
+- enregistrement des pages en format text (une pour la version html, une pour la version convertie en texte (OK, gnu tools)
+- calcul des embeddings (vecteurs correspondant aux pages, avec pgvector)
+  - installer la chaine python transformers/ CamembertModel, CamembertTokenizer
+-- Antoine/dev
+- prise en compte de l'internaute
+  - profil
+  - mots clés
+  - affichage de la liste des services ramenés (afficher le titre de l'aide par exemple) et le lien vers l'url d'origine
+
+# urls.txt
+https://brest.fr/gerer-mon-quotidien/
+https://brest.fr/etudier-travailler/
+https://brest.fr/decouvrir-sortir/
+
+https://brest.fr/participer-agir/
+https://www.saint-brieuc.bzh/au-quotidien/
+https://www.saint-brieuc.bzh/mes-demarches/
+https://www.saint-malo.fr/accueil/vivre/
+https://www.saint-malo.fr/accueil/votre-mairie/demarches-en-ligne/
+https://www.redon.fr/action-sociale/
+https://www.redon.fr/enfance-jeunesse/
+https://www.redon.fr/sport-culture/
+https://www.concarneau.fr/mon-quotidien/
+https://www.concarneau.fr/mes-loisirs/
+https://demarches.metropole.rennes.fr/
+https://aides.metropole.rennes.fr/
+
+
+-- arbo
+projet/
+├── urls.txt
+├── scripts/
+│   ├── 01_scrap.sh
+│   ├── 02_import.py
+│   ├── 03_embed.py
+│   ├── 04_search.py
+├── pages/
+├── venv/
+
+mkdir -p projet/
+mkdir -p projet/scripts/
+mkdir -p pages/
+mkdir -p venv/
+
+cd projet
+python3 -m venv venv
+source venv/bin/activate
+pip install torch transformers bs4 psycopg2-binary pgvector
+bash    scripts/01_scrap.sh
+python3 scripts/02_import.py
+python3 scripts/03_embed.py
+python3 scripts/04_search.py
+
+
+Notes Finetuning/RAG :
+
+On ne peut pas faire apprendre des choses au modèle lui-même (comme CamemBERT ou GPT) simplement en lui faisant relire des textes ou en lui montrant des résultats :
+Pourquoi ?
+Les modèles préentraînés comme CamemBERT ou GPT sont figés (leurs poids sont constants) une fois publiés, sauf si on les fine-tune activement (ce qui demande un autre processus).
+Lire ou revoir des données dans une boucle n’a aucun effet d’apprentissage si tu n’effectues pas une phase explicite d’entraînement supervisé ou par renforcement.
+L’inférence (ce qu’on fait ici) est une phase sans rétropropagation, donc aucune mise à jour des poids.
+Ce qu’on peut faire :
+On peut tout de même "apprendre" des choses dans le système  local:
+1. Fine-tuning (entraînement supervisé)
+Adapter un modèle comme CamemBERT à un corpus spécifique pour qu’il produise des embeddings plus adaptés à ton cas (par ex. des services publics, ou de l’administration locale).
+Il faut :
+-  Une base d’exemples (phrases ou documents avec des annotations ou des catégories)
+-  Reconfigurer le modèle pour le fine-tuning
+-  Le réentraîner (avec gradient, model.train() etc.)
+
+2. Mémoire externe (système à part du modèle)
+Il faut accumuler des paires question ↔ réponse, ou des documents, et les enrichir avec des métadonnées ou des embeddings.
+Les rechercher ensuite par similarité, mais le modèle n’a pas "appris", on a juste construit une base intelligente autour.
+
+3. Adapter le prompt (cas de GPT)
+Dans des modèles génératifs comme GPT (pas CamemBERT), Il faut passer de l’information dans le prompt ou la mémoire de session (dans un contexte comme ici avec ChatGPT), mais :
+C’est éphémère (perdu après la session ou hors du contexte)
+Ce n’est pas un apprentissage au sens machine learning.
+
+RAG : Retrieval-Augmented Generation
+====================================
+
+Principe :
+----------
+RAG Retrieval Augmented Generation
+Architecture hybride combinant :
+1. Un module de récupération de documents ("Retrieval")
+2. Un modèle génératif qui s'appuie sur ces documents pour produire une réponse ("Augmented Generation")
+
+Étape 1 : Retrieval
+-------------------
+- Le système encode la requête utilisateur (ex. : "mobilité durable") sous forme de vecteur (embedding).
+- Il compare ce vecteur à ceux d’une base documentaire pré-encodée (via recherche vectorielle, ex : pgvector, FAISS...).
+- Il retourne les documents les plus proches sémantiquement (top-k).
+- Ces documents servent de contexte pour le générateur.
+
+Étape 2 : Augmented Generation
+------------------------------
+- On concatène les documents récupérés + la question dans un prompt.
+- Ce prompt est transmis à un modèle génératif (ex : T5, GPT, BART...).
+- Le modèle génère une réponse informée par le contenu des documents.
+- Aucune mise à jour des poids du modèle n’a lieu : le modèle reste figé.
+
+Exécution :
+-----------
+[Requête utilisateur] ---> [Embedding CamemBERT] ---> [Recherche sémantique (pgvector)]
+                                                           ↓
+                                            [Documents proches (HTML ou texte)]
+                                                           ↓
+                          [Concaténation question + contexte documentaire]
+                                                           ↓
+                      [Réponse générée par GPT / T5 avec accès au contexte]
+
+Avantages :
+-----------
+- Le modèle n’a pas besoin d’être fine-tuné pour un domaine spécifique.
+- La base documentaire peut évoluer dynamiquement (ajout, suppression).
+- Les réponses sont ancrées dans des documents réels → meilleure vérifiabilité.
+- Très efficace pour la documentation interne, FAQ, veille réglementaire, etc.
+
+Limites :
+---------
+- Le modèle ne retient rien → pas d’apprentissage continu.
+- Si le retrieval échoue (mauvais documents), la génération sera biaisée.
+- Longs documents doivent être tronqués ou résumés → perte de contexte possible.
+- Qualité dépend de la qualité des embeddings et du système d’indexation.
+
+Conclusion :
+-----------
+RAG ≠ Fine-tuning
+RAG = Génération guidée dynamiquement par des documents
+→ C’est une approche scalable, modulaire, explicable, sans re-entraîner le modèle.
+
+On divise chaque document en blocs plus petits (appelés chunks) car les LLMs ont une limite de tokens (par ex. 8K, 32K, 100K tokens).
+On ne peut donc pas tout leur donner d’un coup.
+Chaque chunk = un paragraphe, une section, ou un bloc logique avec un peu de chevauchement pour ne rien perdre.
+Chaque chunk est ensuite transformé en vecteur d’embedding, indexé et stocké.
+Lors d'une question, les chunks sémantiquement les plus proches de la question sont retournés (ou envoyés au LLM pour réponse reformulée).
+
+1. Extraction de contenu : Word → texte brut
+2. Découpage en chunks : par paragraphe ou taille (ex. 512 tokens)
+3. Embedding : chaque chunk → vecteur (via CamemBERT, MiniLM, etc.)
+4. Stockage :
+    - base SQL + pgvector (PostgreSQL)
+    - ou base FAISS (local)
+5. Requête utilisateur (texte libre)
+6. Embedding de la requête
+7. Recherche vectorielle : top-N chunks similaires
+8. Construction d’un prompt LLM : "Voici des extraits pertinents : [...] Réponds à la question : [...]"
+9. Réponse générée par le LLM
+
+
+
